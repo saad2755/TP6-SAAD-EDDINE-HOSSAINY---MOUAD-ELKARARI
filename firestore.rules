@@ -1,0 +1,57 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Vérifie que l'utilisateur est authentifié
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Collection des événements
+    match /Events/{eventId} {
+      // Tout visiteur (ou étudiant connecté) peut consulter la liste des événements
+      allow read: if true;
+
+      // Un utilisateur connecté peut créer un événement avec des compteurs initialisés à 0
+      allow create: if isSignedIn()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.yesVotes is int
+        && request.resource.data.noVotes is int
+        && request.resource.data.yesVotes >= 0
+        && request.resource.data.noVotes >= 0;
+
+      // Mise à jour des compteurs de vote uniquement lors d'une transaction de vote valide
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['yesVotes', 'noVotes', 'updatedAt'])
+        && (
+          (request.resource.data.yesVotes == resource.data.yesVotes + 1 && request.resource.data.noVotes == resource.data.noVotes)
+          ||
+          (request.resource.data.noVotes == resource.data.noVotes + 1 && request.resource.data.yesVotes == resource.data.yesVotes)
+        )
+        && !exists(/databases/$(database)/documents/Votes/$(eventId + '_' + request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/Votes/$(eventId + '_' + request.auth.uid));
+
+      allow delete: if false;
+    }
+
+    // Collection des votes (ID déterministe : {eventId}_{userId})
+    match /Votes/{voteId} {
+      // Un étudiant peut lire ses propres votes (pour savoir s'il a déjà voté)
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      // Création d'un vote unique par utilisateur et par événement
+      allow create: if isSignedIn()
+        && voteId == request.resource.data.eventId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.eventId is string
+        && request.resource.data.vote in ['yes', 'no']
+        && !exists(/databases/$(database)/documents/Votes/$(voteId))
+        && exists(/databases/$(database)/documents/Events/$(request.resource.data.eventId));
+
+      // Un vote est définitif (pas de modification ni suppression)
+      allow update, delete: if false;
+    }
+  }
+}

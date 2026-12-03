@@ -1,0 +1,20 @@
+# Dépendances & Build
+node_modules/
+dist/
+.vite/
+
+# Variables d'environnement locales (contenant vos clés Firebase)
+.env
+.env.local
+.env.*.local
+
+# Firebase cache
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# Éditeurs & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
