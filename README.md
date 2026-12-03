@@ -37,3 +37,4 @@ npm run build
 npx firebase-tools login
 npx firebase-tools deploy
 ```
+url de site web: https://um6p-events-tp6.web.app/
